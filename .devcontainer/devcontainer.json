@@ -1,0 +1,55 @@
+{
+  "name": "claude-baseline",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    // Node: much of the MCP-server ecosystem is launched via npx.
+    "ghcr.io/devcontainers/features/node:1": {}
+  },
+  "remoteUser": "vscode",
+  // Reap zombies / forward signals via a proper PID 1.
+  "init": true,
+  // Claude Code's bubblewrap sandbox needs to create namespaces inside the
+  // container. Removing these flags does not break Claude Code — it just
+  // runs without OS-level sandboxing (see README "Security defaults").
+  "runArgs": [
+    // Docker's default seccomp profile blocks bwrap's namespace clones.
+    "--security-opt", "seccomp=unconfined",
+    // Ubuntu 23.10+ hosts restrict unprivileged user namespaces via AppArmor.
+    "--security-opt", "apparmor=unconfined"
+  ],
+  // Persistence: Claude login/settings and shell history survive rebuilds in
+  // named volumes (shared across projects on this machine — log in once);
+  // everything else rebuilds from the image. Never bind-mount $HOME into the
+  // repo tree: credentials would land in your git workspace.
+  "mounts": [
+    "source=claude-code-config,target=/home/vscode/.claude,type=volume",
+    "source=command-history,target=/commandhistory,type=volume"
+  ],
+  "containerEnv": {
+    // Keep all Claude Code state (config, credentials) on the volume above.
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // Headless/CI pre-auth (claude setup-token). Empty when the host var is
+    // absent — verified to behave the same as unset (normal login flow).
+    "CLAUDE_CODE_OAUTH_TOKEN": "${localEnv:CLAUDE_CODE_OAUTH_TOKEN}"
+  },
+  "postCreateCommand": "python3 ${containerWorkspaceFolder}/.devcontainer/post_create.py",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code"
+      ],
+      "settings": {
+        "files.trimTrailingWhitespace": true,
+        "terminal.integrated.defaultProfile.linux": "tmux",
+        "terminal.integrated.profiles.linux": {
+          "tmux": {
+            "path": "tmux",
+            "args": ["new-session", "-A", "-s", "main"]
+          }
+        }
+      }
+    }
+  }
+}

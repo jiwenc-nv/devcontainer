@@ -47,6 +47,35 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   tmux \
   tree
 
+# Orca ADE headless runtime prerequisites.
+# zlib1g-dev provides the unversioned libz.so symlink the AppImage needs; the
+# rest is the standard Electron/Chromium runtime set. Orca is an Electron app,
+# so these are required even headless — Chromium links them at startup, before
+# it ever decides not to draw anything.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  file \
+  xvfb \
+  zlib1g-dev \
+  libglib2.0-0 \
+  libnss3 \
+  libnspr4 \
+  libatk1.0-0 \
+  libatk-bridge2.0-0 \
+  libcups2 \
+  libdrm2 \
+  libgbm1 \
+  libasound2t64 \
+  libxcomposite1 \
+  libxdamage1 \
+  libxfixes3 \
+  libxrandr2 \
+  libxkbcommon0 \
+  libpango-1.0-0 \
+  libcairo2 \
+  libgtk-3-0t64 \
+  libxshmfence1 \
+  libxtst6
+
 # Expose fd under its real name (Ubuntu packages it as fdfind). A symlink,
 # not a shell alias, so scripts and Claude Code itself can use it too.
 RUN ln -sf "$(command -v fdfind)" /usr/local/bin/fd
@@ -106,7 +135,14 @@ RUN set -eux; \
 # populates a fresh named volume from the image path on first mount, so this
 # also fixes the volume's ownership (post_create.py re-checks as a fallback).
 RUN mkdir -p /home/$USERNAME/.claude /commandhistory \
-  && chown -R $USER_UID:$USER_GID /home/$USERNAME/.claude /commandhistory
+      /home/$USERNAME/.local/ \
+      /home/$USERNAME/.local/opt/orca \
+      /home/$USERNAME/.config/orca \
+  && chown -R $USER_UID:$USER_GID \
+      /home/$USERNAME/.claude /commandhistory \
+      /home/$USERNAME/.local/ \
+      /home/$USERNAME/.local/opt/orca \
+      /home/$USERNAME/.config/orca
 
 # Dotfiles live in the image home (no volume over $HOME), so an image rebuild
 # refreshes them; persistent personal tweaks go in /commandhistory/.zshrc.local

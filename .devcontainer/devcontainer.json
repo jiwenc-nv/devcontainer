@@ -17,7 +17,17 @@
     // Docker's default seccomp profile blocks bwrap's namespace clones.
     "--security-opt", "seccomp=unconfined",
     // Ubuntu 23.10+ hosts restrict unprivileged user namespaces via AppArmor.
-    "--security-opt", "apparmor=unconfined"
+    "--security-opt", "apparmor=unconfined",
+    // Orca serve binds :6768; with host networking no port publishing is needed
+    // and the server sees the host's Tailscale interface for pairing-address.
+    "--network", "host",
+    // Orca is an Electron app; Chromium's setuid sandbox aborts rather than
+    // run unsandboxed, and its namespace setup needs CAP_SYS_ADMIN, which is
+    // not in Docker's default bounding set. Granting it keeps Chromium's
+    // sandbox intact — at the cost of a broad capability held by every process
+    // in the container. Drop this and set ELECTRON_DISABLE_SANDBOX=1 in
+    // post_start.sh if you'd rather not grant it.
+    "--cap-add", "SYS_ADMIN"
   ],
   // Persistence: Claude login/settings and shell history survive rebuilds in
   // named volumes (shared across projects on this machine — log in once);
@@ -25,7 +35,12 @@
   // repo tree: credentials would land in your git workspace.
   "mounts": [
     "source=claude-code-config,target=/home/vscode/.claude,type=volume",
-    "source=command-history,target=/commandhistory,type=volume"
+    "source=command-history,target=/commandhistory,type=volume",
+    // Orca binary (extracted AppImage) — persists across rebuilds so the
+    // server version stays pinned to whatever the macOS client is on.
+    "source=orca-install,target=/home/vscode/.local/opt/orca,type=volume",
+    // Orca runtime state: pairing tokens, serve.log, registered projects.
+    "source=orca-config,target=/home/vscode/.config/orca,type=volume"
   ],
   "containerEnv": {
     // Keep all Claude Code state (config, credentials) on the volume above.
@@ -35,6 +50,7 @@
     "CLAUDE_CODE_OAUTH_TOKEN": "${localEnv:CLAUDE_CODE_OAUTH_TOKEN}"
   },
   "postCreateCommand": "python3 ${containerWorkspaceFolder}/.devcontainer/post_create.py",
+  "postStartCommand": "bash ${containerWorkspaceFolder}/.devcontainer/post_start.sh",
   "customizations": {
     "vscode": {
       "extensions": [
